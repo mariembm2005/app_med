@@ -29,5 +29,6 @@ public class RendezVousResponseDTO {
     private String heureCreneau;
     private String nomMedecin;
     private String prenomMedecin;
+    private String specialite;
     private boolean refuse;
 }
