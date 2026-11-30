@@ -67,10 +67,12 @@ public class RendezVousMapper {
                     Medecin medecin = plage.getMedecin();
                     dto.setNomMedecin(medecin.getNom());
                     dto.setPrenomMedecin(medecin.getPrenom());
+
                     dto.setCabinet(medecin.getAdresse());
                     if (medecin.getSpecialite() != null) {
                         dto.setSpecialite(medecin.getSpecialite().getNom());
                     }
+
                 }
             }
         }

@@ -41,8 +41,13 @@ public class PatientController {
         // On appelle directement la méthode confirmer du service qui existe déjà
         RendezVous r = rendezVousService.confirmer(id);
         if (r != null) {
-            return ResponseEntity.ok("Rendez vous " + r.getId() + " est confirmé");
-        }
+            return ResponseEntity.ok(
+                    "Le rendez-vous du "
+                            + r.getCreneau().getPlageHoraire().getDate()
+                            + " à "
+                            + r.getCreneau().getHeureDebut()
+                            + " a été confirmé."
+            );        }
         return ResponseEntity.badRequest().build();
     }
 
