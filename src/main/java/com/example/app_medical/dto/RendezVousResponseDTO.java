@@ -31,6 +31,6 @@ public class RendezVousResponseDTO {
     private String prenomMedecin;
     private String specialite;
     private boolean refuse;
-    private String specialite;
+
     private String cabinet;
 }

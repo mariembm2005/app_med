@@ -24,34 +24,28 @@ public class RendezVousService {
 
 
 
+    @Transactional
     public RendezVous confirmer(Long id) {
-
-        RendezVous rdv =
-                rendezVousRepository.findById(id).orElseThrow();
-
-        if(rdv!=null) {
+        RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
+        if (rdv.getCreneau() != null) {
             rdv.getCreneau().setDisponible(false);
-
-            rdv.setConfirme(true);
-            return rendezVousRepository.save(rdv);
+            creneauRepository.save(rdv.getCreneau());
         }
-        return null;
+        rdv.setConfirme(true);
+        rdv.setRefuse(false);
+        return rendezVousRepository.save(rdv);
     }
 
+    @Transactional
     public RendezVous annuler(Long id) {
-
-        RendezVous rdv =
-                rendezVousRepository.findById(id).orElseThrow();
-        if(rdv!=null) {
+        RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
+        if (rdv.getCreneau() != null) {
             rdv.getCreneau().setDisponible(true);
-
-            rdv.setConfirme(false);
-            rdv.setRefuse(true);
-            return rendezVousRepository.save(rdv);
+            creneauRepository.save(rdv.getCreneau());
         }
-        return null;
-
-
+        rdv.setConfirme(false);
+        rdv.setRefuse(true);
+        return rendezVousRepository.save(rdv);
     }
     @Transactional
     public RendezVousResponseDTO create(RendezVousRequestDTO dto) {
