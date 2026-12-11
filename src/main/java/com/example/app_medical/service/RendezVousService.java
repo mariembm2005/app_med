@@ -21,31 +21,27 @@ public class RendezVousService {
     private final PatientRepository patientRepository;
     private final CreneauRepository creneauRepository;
     private final RendezVousMapper mapper;
-
+    private final NotificationService notificationService;
 
 
     @Transactional
     public RendezVous confirmer(Long id) {
         RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
-        if (rdv.getCreneau() != null) {
-            rdv.getCreneau().setDisponible(false);
-            creneauRepository.save(rdv.getCreneau());
-        }
+        rdv.getCreneau().setDisponible(false);
         rdv.setConfirme(true);
-        rdv.setRefuse(false);
-        return rendezVousRepository.save(rdv);
+        RendezVous saved = rendezVousRepository.save(rdv);
+        notificationService.notifierConfirmation(saved);
+        return saved;
     }
 
     @Transactional
     public RendezVous annuler(Long id) {
         RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
-        if (rdv.getCreneau() != null) {
-            rdv.getCreneau().setDisponible(true);
-            creneauRepository.save(rdv.getCreneau());
-        }
+        rdv.getCreneau().setDisponible(true);
         rdv.setConfirme(false);
-        rdv.setRefuse(true);
-        return rendezVousRepository.save(rdv);
+        RendezVous saved = rendezVousRepository.save(rdv);
+        notificationService.notifierAnnulation(saved);
+        return saved;
     }
     @Transactional
     public RendezVousResponseDTO create(RendezVousRequestDTO dto) {
