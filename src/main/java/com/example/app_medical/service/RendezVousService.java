@@ -29,6 +29,7 @@ public class RendezVousService {
         RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
         rdv.getCreneau().setDisponible(false);
         rdv.setConfirme(true);
+        rdv.setRefuse(false);
         RendezVous saved = rendezVousRepository.save(rdv);
         notificationService.notifierConfirmation(saved);
         return saved;
@@ -37,8 +38,12 @@ public class RendezVousService {
     @Transactional
     public RendezVous annuler(Long id) {
         RendezVous rdv = rendezVousRepository.findById(id).orElseThrow();
-        rdv.getCreneau().setDisponible(true);
+        if (rdv.getCreneau() != null) {
+            rdv.getCreneau().setDisponible(true);
+            creneauRepository.save(rdv.getCreneau());
+        }
         rdv.setConfirme(false);
+        rdv.setRefuse(true);
         RendezVous saved = rendezVousRepository.save(rdv);
         notificationService.notifierAnnulation(saved);
         return saved;

@@ -82,22 +82,25 @@ public class CreneauService  {
         Creneau creneau = repository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Créneau introuvable"));
 
-        if (!creneau.getDisponible()) {
+        if (Boolean.FALSE.equals(creneau.getDisponible())) {
             throw new RuntimeException("Ce créneau n'est plus disponible");
         }
 
         Patient patient = patientRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Patient introuvable"));
 
-        RendezVous rdv = new RendezVous();
+        RendezVous rdv = rendezVousRepository.findByCreneauId(id)
+                .orElseGet(RendezVous::new);
+
         rdv.setCreneau(creneau);
         rdv.setPatient(patient);
         rdv.setDateReservation(LocalDate.now());
         rdv.setConfirme(false);
+        rdv.setRefuse(false);
         rdv.setResumeChatbot(resumeChatbot);
         rendezVousRepository.save(rdv);
 
-        creneau.setDisponible(true);
+        creneau.setDisponible(false);
         repository.save(creneau);
 
         return mapper.toResponse(creneau);
