@@ -238,7 +238,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXJpZW1iZW5tYW5zb3VyMDA1Q
 ###
 POST localhost:8081/api/chatbot/message
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXJpZW1iZW5tYW5zb3VyMDA1QGdtYWlsLmNvbSIsInJvbGUiOiJQQVRJRU5UIiwiaWF0IjoxNzk1NDUwOTkzLCJleHAiOjE3OTU0NTI3OTN9.g4XzYJsciD7e8qdv4vTWzPjdoO6sOXALk-HSOmBzs8k
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXJpZW1iZW5tYW5zb3VyMDA1QGdtYWlsLmNvbSIsInJvbGUiOiJQQVRJRU5UIiwiaWF0IjoxNzk3MDg2ODkyLCJleHAiOjE3OTcwODg2OTJ9.XNvqagysEgZEXAZfKWh8Z3nDYjKTnnmJ7XD8zIZd8No
 
 {
   "patientId": 14,
