@@ -94,4 +94,25 @@ public class PatientService {
         Patient p = patientRepository.getReferenceById(id);
         return patientMapper.toPatientResponse(p);
     }
+
+    @Transactional
+    public PatientResponseDTO updatePatient(Long id, PatientRequestDTO dto) {
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Patient introuvable"));
+
+        if (dto.getNom() != null && !dto.getNom().isBlank()) {
+            patient.setNom(dto.getNom().trim());
+        }
+        if (dto.getPrenom() != null && !dto.getPrenom().isBlank()) {
+            patient.setPrenom(dto.getPrenom().trim());
+        }
+        if (dto.getEmail() != null && !dto.getEmail().isBlank()) {
+            patient.setEmail(dto.getEmail().trim());
+        }
+        if (dto.getTelephone() != null) {
+            patient.setTelephone(dto.getTelephone().trim());
+        }
+
+        return patientMapper.toPatientResponse(patientRepository.save(patient));
+    }
 }

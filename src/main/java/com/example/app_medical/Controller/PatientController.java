@@ -88,5 +88,12 @@ public class PatientController {
     public PatientResponseDTO getById(@PathVariable  Long id) {
         return patientService.getById(id);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PatientResponseDTO> updatePatient(
+            @PathVariable Long id,
+            @RequestBody PatientRequestDTO dto) {
+        return ResponseEntity.ok(patientService.updatePatient(id, dto));
+    }
 }
 
