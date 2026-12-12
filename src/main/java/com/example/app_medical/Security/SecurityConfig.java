@@ -46,6 +46,7 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         (req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
+
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()   // preflight
                         .requestMatchers("/auth/login", "/auth/signup/**", "/api/specialites",
                                 "/auth/forgot-password", "/auth/reset-password",

@@ -22,6 +22,7 @@ public class CreneauService  {
     private final MedecinRepository medecinRepository;
     private final CreneauMapper mapper;
     private final PatientRepository patientRepository;
+    private final CreneauRepository creneauRepository;
 
     public CreneauResponseDTO create(CreneauRequestDTO request) {
 
@@ -46,14 +47,32 @@ public class CreneauService  {
         return mapper.toResponse(repository.findById(id).orElseThrow());
     }
 
+    @Transactional
     public boolean delete(Long id) {
-        Creneau creneau = repository.findById(id).orElseThrow();
-        if(creneau!=null){
-            repository.deleteById(id);
-            return true;
-        }
-        return false;
 
+        Optional<Creneau> optionalCreneau =
+                creneauRepository.findById(id);
+
+        if (optionalCreneau.isEmpty()) {
+            return false;
+        }
+
+        Creneau creneau = optionalCreneau.get();
+
+        // Chercher le rendez-vous associé
+        Optional<RendezVous> rdv =
+                rendezVousRepository.findByCreneauId(id);
+
+        // Supprimer le rendez-vous s'il existe
+        if (rdv.isPresent()) {
+            rendezVousRepository.delete(rdv.get());
+            rendezVousRepository.flush();
+        }
+
+        // Supprimer le créneau
+        creneauRepository.delete(creneau);
+
+        return true;
     }
     public CreneauResponseDTO update(CreneauRequestDTO request,long id) {
         Optional<Creneau> creneau = repository.findById(id);
