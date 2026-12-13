@@ -71,6 +71,8 @@ public class MedecinService {
         m.setNom(r.getNom());
         m.setPrenom(r.getPrenom());
         m.setEmail(r.getEmail());
+        m.setNumeroOrdre(r.getNumeroOrdre());
+        m.setAdresse(r.getAdresse());
         m.setApproved(r.isApproved());
 
 

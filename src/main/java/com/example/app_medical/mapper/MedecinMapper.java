@@ -23,6 +23,7 @@ public class MedecinMapper extends UserMapper {
         // Specific fields
         medecin.setRole(RoleEnum.MEDECIN);
         medecin.setNumeroOrdre(dto.getNumeroOrdre());
+        medecin.setAdresse(dto.getAdresse());
         medecin.setApproved(false);
 
         // Retrieve the existing specialty

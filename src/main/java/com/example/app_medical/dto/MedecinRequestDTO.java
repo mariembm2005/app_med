@@ -18,5 +18,8 @@ public class MedecinRequestDTO extends UserRequestDTO {
 
     private Specialite specialite;
 
+    @NotBlank(message = "Adresse requise")
+    private String adresse;
+
     private boolean isApproved;
 }

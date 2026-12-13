@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 public class ChatbotService {
@@ -43,7 +42,9 @@ public class ChatbotService {
     @Value("${groq.model}")
     private String model;
 
-    public ChatbotService(SpecialiteRepository specialiteRepo,RendezVousRepository rendezVousRepository,PatientRepository patientRepository) {
+    public ChatbotService(SpecialiteRepository specialiteRepo,
+                          RendezVousRepository rendezVousRepository,
+                          PatientRepository patientRepository) {
         this.specialiteRepo = specialiteRepo;
         this.rendezVousRepository = rendezVousRepository;
         this.patientRepository = patientRepository;
@@ -52,57 +53,31 @@ public class ChatbotService {
         f.setReadTimeout(20000);
         this.restTemplate = new RestTemplate(f);
     }
+
     @Transactional
-    public ChatResponseDTO repondreEtEnregistrer(
-            ChatRequestDTO request
-    ) {
+    public ChatResponseDTO repondreEtEnregistrer(ChatRequestDTO request) {
         if (request.patientId() == null) {
-            throw new IllegalArgumentException(
-                    "L'identifiant du patient est obligatoire."
-            );
+            throw new IllegalArgumentException("L'identifiant du patient est obligatoire.");
         }
 
         if (request.rendezVousId() == null) {
-            throw new IllegalArgumentException(
-                    "L'identifiant du rendez-vous est obligatoire."
-            );
+            throw new IllegalArgumentException("L'identifiant du rendez-vous est obligatoire.");
         }
 
-        Patient patient = patientRepository
-                .findById(request.patientId())
-                .orElseThrow(() -> new RuntimeException(
-                        "Patient introuvable avec l'id : "
-                                + request.patientId()
-                ));
+        Patient patient = patientRepository.findById(request.patientId())
+                .orElseThrow(() -> new RuntimeException("Patient introuvable avec l'id : " + request.patientId()));
 
-        RendezVous rendezVous = rendezVousRepository
-                .findById(request.rendezVousId())
-                .orElseThrow(() -> new RuntimeException(
-                        "Rendez-vous introuvable avec l'id : "
-                                + request.rendezVousId()
-                ));
+        RendezVous rendezVous = rendezVousRepository.findById(request.rendezVousId())
+                .orElseThrow(() -> new RuntimeException("Rendez-vous introuvable avec l'id : " + request.rendezVousId()));
 
-
-        if (rendezVous.getPatient() == null ||
-                !rendezVous.getPatient().getId()
-                        .equals(patient.getId())) {
-
-            throw new IllegalArgumentException(
-                    "Ce rendez-vous n'appartient pas au patient indiqué."
-            );
+        if (rendezVous.getPatient() == null || !rendezVous.getPatient().getId().equals(patient.getId())) {
+            throw new IllegalArgumentException("Ce rendez-vous n'appartient pas au patient indiqué.");
         }
 
+        ChatResponseDTO response = repondre(request.historique());
 
-        ChatResponseDTO response =
-                repondre(request.historique());
-
-
-        if (response.termine() &&
-                response.resume() != null &&
-                !response.resume().isBlank()) {
-
+        if (response.termine() && response.resume() != null && !response.resume().isBlank()) {
             rendezVous.setResumeChatbot(response.resume());
-
             rendezVousRepository.save(rendezVous);
         }
 
@@ -114,48 +89,62 @@ public class ChatbotService {
                 .map(Specialite::getNom)
                 .toList();
         try {
-            String json = appelerGroq(historique, noms);
+            String rawJson = appelerGroq(historique, noms);
+            String json = extraireJson(rawJson);
             ChatResponseDTO r = mapper.readValue(json, ChatResponseDTO.class);
 
-            List<String> valides;
-            if (r.specialites() == null) {
-                valides = List.of();
-            } else {
-                valides = r.specialites().stream().filter(noms::contains).toList();
-            }
+            List<String> valides = (r.specialites() == null)
+                    ? List.of()
+                    : r.specialites().stream().filter(noms::contains).toList();
 
-            List<String> rapides;
-            if (r.reponsesRapides() == null) {
-                rapides = List.of();
-            } else {
-                rapides = r.reponsesRapides();
-            }
+            List<String> rapides = (r.reponsesRapides() == null)
+                    ? List.of()
+                    : r.reponsesRapides();
 
+            String reponseTexte = r.reponse();
             boolean estTermine = r.termine() && !valides.isEmpty();
+            String resume = (r.resume() != null && !r.resume().isBlank()) ? r.resume().trim() : null;
 
-            String resume = null;
-            if (r.resume() != null && !r.resume().isBlank()) {
-                resume = r.resume().trim();
+            if (r.termine() && valides.isEmpty()) {
+                estTermine = false;
+                resume = null;
+                reponseTexte = "Cette spécialité n'est pas disponible dans la liste proposée. Souhaitez-vous que je vous aide à choisir parmi les spécialités disponibles ?";
             }
 
-            return new ChatResponseDTO(r.reponse(), rapides, valides, estTermine, resume);
+            return new ChatResponseDTO(reponseTexte, rapides, valides, estTermine, resume);
         } catch (Exception e) {
+            System.err.println("Erreur Groq : " + e.getMessage());
             return secours(historique, noms);
         }
+    }
+
+    private String extraireJson(String texte) {
+        if (texte == null) {
+            throw new RuntimeException("Texte vide");
+        }
+        int debut = texte.indexOf('{');
+        int fin = texte.lastIndexOf('}');
+        if (debut == -1 || fin == -1 || fin <= debut) {
+            throw new RuntimeException("JSON introuvable dans : " + texte);
+        }
+        return texte.substring(debut, fin + 1);
     }
 
     private String appelerGroq(List<ChatMessageDTO> historique, List<String> noms) {
         List messages = new ArrayList();
         messages.add(Map.of("role", "system", "content", prompt(noms)));
 
-        for (ChatMessageDTO m : historique) {
-            String role = "user".equals(m.role()) ? "user" : "assistant";
-            messages.add(Map.of("role", role, "content", m.text()));
+        if (historique != null) {
+            for (ChatMessageDTO m : historique) {
+                String role = "user".equals(m.role()) ? "user" : "assistant";
+                messages.add(Map.of("role", role, "content", m.text()));
+            }
         }
 
         Map body = new HashMap();
         body.put("model", model);
         body.put("messages", messages);
+        body.put("temperature", 0.5);
         body.put("response_format", Map.of("type", "json_object"));
 
         HttpHeaders headers = new HttpHeaders();
@@ -167,62 +156,56 @@ public class ChatbotService {
         if (res == null) {
             throw new RuntimeException("Réponse Groq vide");
         }
-        return res.at("/choices/0/message/content").asString();
+
+        JsonNode contentNode = res.at("/choices/0/message/content");
+        if (contentNode == null || contentNode.isMissingNode() || contentNode.isNull()) {
+            throw new RuntimeException("Contenu Groq vide");
+        }
+        return contentNode.asString();
     }
 
     private String prompt(List<String> noms) {
         return """
-            Tu es un assistant d'orientation pour une application de rendez-vous médicaux.
-            Ton rôle n'est PAS de diagnostiquer ni de soigner : tu aides seulement le patient
-            à choisir quelle spécialité de médecin consulter. Ne donne jamais de médicament.
-            Réponds en français, avec des phrases courtes et simples.
-            Tant que tu manques d'informations, pose UNE question courte.
-            Quand tu as assez d'informations, propose une ou deux spécialités,
+            Tu es un assistant conversationnel d'orientation médicale pour une application de rendez-vous.
+            Tu discutes de façon naturelle, claire et bienveillante.
+            Tu ne poses PAS de diagnostic médical certain et tu ne prescris jamais de médicament,
+            mais tu réponds vraiment aux questions de l'utilisateur (par exemple si on te demande
+            "ça veut dire quoi ?" ou l'explication d'un terme ou d'une spécialité).
+            Réponds en français, avec des phrases fluides et variées (ne répète jamais la même phrase).
+            Dis "Bonjour" UNIQUEMENT au tout premier message si l'utilisateur salue ; ne redis jamais "Bonjour" ensuite.
+            Tant que tu manques d'informations ou que l'utilisateur pose une question, réponds à sa question
+            puis pose UNE question courte et utile si besoin, avec "termine": false et "specialites": [].
+            Quand tu as assez d'éléments pour orienter, propose une ou deux spécialités,
             uniquement parmi cette liste : %s.
-            Si les symptômes semblent graves (douleur à la poitrine, difficulté à respirer,
-            perte de connaissance), dis au patient d'appeler le 190.
-            Réponds UNIQUEMENT avec un objet JSON de cette forme :
+            N'invente jamais une spécialité absente de cette liste.
+            Si des symptômes semblent urgents ou graves (douleur à la poitrine, difficulté à respirer,
+            perte de connaissance), conseille d'appeler le 190 ou de consulter en urgence.
+            Réponds UNIQUEMENT avec un objet JSON valide de cette forme :
             {"reponse":"...","reponsesRapides":["..."],"specialites":["..."],"termine":false,"resume":""}
-            "reponsesRapides" contient 0 à 3 réponses courtes possibles du patient.
-            "specialites" est vide tant que tu poses des questions.
+            "reponsesRapides" contient 0 à 3 réponses courtes que le patient pourrait cliquer.
+            "specialites" est vide tant que tu n'orientes pas.
             "termine" vaut true seulement quand tu proposes les spécialités.
             "resume" est vide "" tant que "termine" vaut false.
             Quand "termine" vaut true :
             - ajoute dans "reponse" : Ceci n'est pas un diagnostic.
-            - remplis "resume" avec un résumé court et clair des symptômes du patient et de la spécialité conseillée pour le médecin.
+            - remplis "resume" avec un résumé court et clair des symptômes et de la spécialité conseillée.
             """.formatted(String.join(", ", noms));
     }
 
     private ChatResponseDTO secours(List<ChatMessageDTO> historique, List<String> noms) {
-        String texte = historique.stream()
-                .filter(m -> "user".equals(m.role()))
-                .map(ChatMessageDTO::text)
-                .collect(Collectors.joining(" "))
-                .toLowerCase();
+        boolean dejaParle = historique != null && historique.stream()
+                .anyMatch(m -> "user".equals(m.role()));
 
-        String spec;
-        if (texte.contains("coeur") || texte.contains("poitrine")) {
-            spec = "Cardiologie";
-        } else if (texte.contains("peau") || texte.contains("bouton")) {
-            spec = "Dermatologie";
-        } else {
-            spec = "Médecine générale";
-        }
-
-        List<String> specs = noms.contains(spec) ? List.of(spec) : List.of();
-        boolean estTermine = !specs.isEmpty();
-
-        String resume = null;
-        if (estTermine) {
-            resume = "Symptômes signalés : " + texte + ". Spécialité recommandée : " + spec + ".";
-        }
+        String texte = dejaParle
+                ? "Je n'ai pas bien pu traiter ta demande à l'instant. Peux-tu reformuler ou préciser ta question ?"
+                : "Bonjour ! Comment puis-je t'aider aujourd'hui ?";
 
         return new ChatResponseDTO(
-                "Je vous oriente vers : " + spec + ". Ceci n'est pas un diagnostic.",
+                texte,
                 List.of(),
-                specs,
-                estTermine,
-                resume
+                List.of(),
+                false,
+                null
         );
     }
 }
